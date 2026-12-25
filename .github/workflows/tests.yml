@@ -1,0 +1,68 @@
+name: LLM Test Lab CI
+
+# WHEN to run: on every push to main, or by clicking "Run workflow" on GitHub
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python packages
+        run: pip install -r requirements.txt
+
+      - name: Install Playwright browser
+        run: playwright install --with-deps chromium
+
+      - name: Install Ollama
+        run: curl -fsSL https://ollama.com/install.sh | sh
+
+      - name: Start Ollama and download the AI models
+        run: |
+          if ! curl -s http://localhost:11434 > /dev/null; then
+            nohup ollama serve > ollama.log 2>&1 &
+            sleep 5
+          fi
+          ollama pull nomic-embed-text
+          ollama pull llama3.1
+
+      - name: RAG keyword tests (answers, sources, hallucination, injection)
+        run: python test_rag.py
+
+      - name: Start the web app
+        run: |
+          nohup uvicorn app:app > server.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -s http://127.0.0.1:8000 > /dev/null; then
+              echo "Server is up"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Server did not start"
+          cat server.log
+          exit 1
+
+      - name: Playwright UI and API tests
+        run: pytest test_ui.py -v -p no:warnings
+
+      - name: Save logs if something failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs
+          path: |
+            server.log
+            ollama.log

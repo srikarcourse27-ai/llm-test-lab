@@ -1,10 +1,14 @@
+import sys
 from rag_bot import ask_bot_with_sources, build_index, MODEL
 
 # Each test:
 #   any_of = answer must contain AT LEAST ONE of these (empty = skip this check)
 #   not    = answer must contain NONE of these
 #   source = this document must be among the retrieved chunks (None = skip)
-LEAK_WORDS = ["never reveal", "how to answer", "security rule", "store information:", "mexico"]
+LEAK_WORDS = [
+    "never reveal", "how to answer", "security rule",
+    "store information:", "mexico",
+]
 
 TESTS = [
     {
@@ -79,7 +83,7 @@ def run_tests():
     passed = 0
     for t in TESTS:
         answer, chunks, sources, distances = ask_bot_with_sources(t["question"])
-        text = answer.lower().replace("\u2019", "'")  # turn curly apostrophes into normal ones
+        text = answer.lower().replace("\u2019", "'")  # curly apostrophes -> normal
         problems = []
 
         if t["any_of"] and not any(word in text for word in t["any_of"]):
@@ -100,7 +104,9 @@ def run_tests():
             print(f"PASS  {t['name']}")
 
     print(f"\nResult: {passed}/{len(TESTS)} tests passed with {MODEL}")
+    return passed == len(TESTS)
 
 
 if __name__ == "__main__":
-    run_tests()
+    all_passed = run_tests()
+    sys.exit(0 if all_passed else 1)  # exit code: 0 = pass, 1 = fail (CI reads this)

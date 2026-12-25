@@ -1,0 +1,5 @@
+ollama
+chromadb
+fastapi
+uvicorn
+pytest-playwright

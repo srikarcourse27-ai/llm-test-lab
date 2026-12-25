@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ShopEasy Support</title>
+<style>
+  body { font-family: Arial, sans-serif; max-width: 640px;
+         margin: 40px auto; padding: 0 16px; }
+  h1 { color: #1a5fb4; }
+  #question { width: 75%; padding: 10px; font-size: 16px; }
+  button { padding: 10px 16px; font-size: 16px; }
+  #answer { margin-top: 20px; padding: 14px; background: #f2f6fc;
+            border-radius: 8px; min-height: 24px; }
+  #sources { margin-top: 8px; color: #555; font-size: 14px; }
+</style>
+</head>
+<body>
+  <h1>ShopEasy Support</h1>
+  <p>Ask about returns, shipping, payments or support hours.</p>
+
+  <input id="question" data-testid="question-input"
+         placeholder="Type your question...">
+  <button id="ask" data-testid="ask-button">Ask</button>
+
+  <div id="answer" data-testid="answer"></div>
+  <div id="sources" data-testid="sources"></div>
+
+<script>
+  const input = document.getElementById("question");
+  const button = document.getElementById("ask");
+  const answerBox = document.getElementById("answer");
+  const sourcesBox = document.getElementById("sources");
+
+  async function ask() {
+    const question = input.value.trim();
+
+    // Clear old results FIRST, so nothing stale is ever left on screen
+    sourcesBox.textContent = "";
+
+    if (!question) {
+      answerBox.textContent = "Please type a question.";
+      answerBox.dataset.state = "empty";
+      return;
+    }
+    button.disabled = true;
+    answerBox.textContent = "Thinking...";
+    answerBox.dataset.state = "loading";
+    try {
+      const response = await fetch("/api/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: question }),
+      });
+      const data = await response.json();
+      answerBox.textContent = data.answer;
+      sourcesBox.textContent = "Sources: " + data.sources.join(", ");
+      answerBox.dataset.state = "done";
+    } catch (err) {
+      answerBox.textContent = "Something went wrong. Please try again.";
+      answerBox.dataset.state = "error";
+    }
+    button.disabled = false;
+  }
+
+  button.addEventListener("click", ask);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") ask();
+  });
+</script>
+</body>
+</html>
